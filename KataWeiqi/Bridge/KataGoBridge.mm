@@ -210,8 +210,8 @@ void cleanupStaleCoreMLTempBundles() {
     std::string cppConfig = [configPath UTF8String];
 
     _inBuf = std::make_unique<ThreadSafeInputStreamBuf>();
-    auto lineBlock = [onLine copy];
-    auto statusBlock = [onStatus copy];
+    void (^lineBlock)(NSString *) = [onLine copy];
+    void (^statusBlock)(NSString *, BOOL) = [onStatus copy];
 
     _outBuf = std::make_unique<LineCallbackOutputStreamBuf>([lineBlock](const std::string& line) {
         @autoreleasepool {
