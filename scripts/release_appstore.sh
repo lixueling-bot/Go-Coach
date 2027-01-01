@@ -96,6 +96,16 @@ xcodebuild archive \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY=""
 
+APP_BUNDLE="${ARCHIVE_PATH}/Products/Applications/KataWeiqi.app"
+for required_rel in "katago_ios.cfg" "PrivacyInfo.xcprivacy" "Models/katago_model.bin.gz" "Assets.car"; do
+  if [[ ! -f "${APP_BUNDLE}/${required_rel}" ]]; then
+    echo "❌ 归档后的 KataWeiqi.app 缺少必需资源: ${required_rel}"
+    ls -la "${APP_BUNDLE}" || true
+    exit 1
+  fi
+done
+echo "✅ 已校验内置引擎资源完整：katago_ios.cfg / PrivacyInfo.xcprivacy / Assets.car / Models/katago_model.bin.gz ($(du -h "${APP_BUNDLE}/Models/katago_model.bin.gz" | awk '{print $1}'))"
+
 # 2. 使用 Apple Cloud-Managed Distribution Certificate 自动云端签名并导出 .ipa
 echo ">>> [2/3] 正在通过 Apple Cloud Signing 导出正式签名 .ipa..."
 TMP_EXPORT_PLIST="${PROJECT_ROOT}/build/ExportOptions.generated.plist"

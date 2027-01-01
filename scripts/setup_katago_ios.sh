@@ -143,11 +143,13 @@ targets:
           - "Resources/Models/**"
           - "Resources/katago_ios.cfg"
           - "Resources/PrivacyInfo.xcprivacy"
-    resources:
       - path: KataWeiqi/Resources/katago_ios.cfg
+        buildPhase: resources
       - path: KataWeiqi/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: KataWeiqi/Resources/Models
         type: folder
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: KataWeiqi/Info.plist
