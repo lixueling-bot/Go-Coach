@@ -12,6 +12,16 @@ on:
           - b18
           - b28
           - tf3
+      runner:
+        description: "GitHub macOS 构建机池（arm64 拥堵时选 macos-26-intel，4核14G且通常秒分配）"
+        required: true
+        default: "macos-26-intel"
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-15-intel
+          - macos-latest
+          - xcode-27
   push:
     tags:
       - "v*"
@@ -19,7 +29,7 @@ on:
 jobs:
   release_ios:
     name: Archive & Upload Go Coach (iOS arm64 Metal)
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
 
     steps:
