@@ -8,33 +8,69 @@ struct ControlBarView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            // 若用户选中了待确认落点，弹出防误触确认条
-            if let pending = vm.pendingConfirmPoint {
-                HStack(spacing: 10) {
-                    Button {
-                        vm.cancelPendingMove()
-                    } label: {
-                        Label("取消", systemImage: "xmark")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.85))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
-                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                    }
+            // 固定 40pt 高度的落子确认 / 状态栏，彻底杜绝弹出按钮导致棋盘上下晃动
+            ZStack {
+                if let pendingAction = vm.pendingConfirmAction, let pendingLabel = vm.pendingConfirmLabel {
+                    HStack(spacing: 10) {
+                        Button {
+                            vm.cancelPendingMove()
+                        } label: {
+                            Label("取消", systemImage: "xmark")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.88))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
 
-                    Button {
-                        vm.confirmPendingMove()
-                    } label: {
-                        Label("确认落子 \(pending.toGTP(boardSize: vm.board.size))", systemImage: "checkmark.circle.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(.black)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
-                            .background(Color(red: 0.25, green: 0.90, blue: 0.65), in: RoundedRectangle(cornerRadius: 12))
+                        Button {
+                            vm.confirmPendingMove()
+                        } label: {
+                            let title = (pendingAction == .pass) ? "确认停一手" : "确认落子 \(pendingLabel)"
+                            Label(title, systemImage: "checkmark.circle.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(.black)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(Color(red: 0.25, green: 0.90, blue: 0.65), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
                     }
+                } else {
+                    HStack(spacing: 8) {
+                        if vm.isAIThinking {
+                            ProgressView()
+                                .scaleEffect(0.75)
+                                .tint(.cyan)
+                            Text("AI 九段深度思考中…")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.cyan)
+                        } else if vm.isBatchReviewing {
+                            ProgressView()
+                                .scaleEffect(0.75)
+                                .tint(.orange)
+                            Text("正在全盘 AI 复盘（\(Int(vm.batchReviewProgress * 100))%）…")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.orange)
+                        } else {
+                            Image(systemName: "hand.tap")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(.white.opacity(0.5))
+                            Text("点棋盘或上方 #1~#3 推荐选点，再点确认落子")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(.white.opacity(0.55))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                    )
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            .frame(height: 40)
 
             // 第一行：可视化叠加快捷开关（选点、热力图、实时分析、手数）
             HStack(spacing: 8) {
@@ -76,6 +112,7 @@ struct ControlBarView: View {
                     vm.showMoveNumbers.toggle()
                 }
             }
+            .frame(height: 30)
 
             // 第二行：手数步进 + 悔棋 / 停一手 / SGF / 新局
             HStack(spacing: 6) {
@@ -101,6 +138,7 @@ struct ControlBarView: View {
                     onOpenNewGame()
                 }
             }
+            .frame(height: 36)
         }
     }
 

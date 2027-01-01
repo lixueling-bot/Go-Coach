@@ -63,13 +63,15 @@ struct GoBoardView: View {
 
                     // 5. 待确认落子点 / 手指拖拽防误触十字准星
                     if let activePt = dragHoverPoint ?? vm.pendingConfirmPoint {
+                        let overlapsPVFirst = (dragHoverPoint == nil && pvPoints.first?.0 == activePt)
                         drawAimCrosshair(
                             context: &context,
                             point: activePt,
                             color: vm.nextPlayer,
                             size: size,
                             margin: margin,
-                            cell: cell
+                            cell: cell,
+                            drawGhostStone: !overlapsPVFirst
                         )
                     }
                 }
@@ -389,7 +391,8 @@ struct GoBoardView: View {
         color: StoneColor,
         size: Int,
         margin: CGFloat,
-        cell: CGFloat
+        cell: CGFloat,
+        drawGhostStone: Bool = true
     ) {
         let cx = margin + CGFloat(point.x) * cell
         let cy = margin + CGFloat(point.y) * cell
@@ -403,8 +406,10 @@ struct GoBoardView: View {
         context.stroke(cross, with: .color(Color.cyan.opacity(0.65)), lineWidth: 1.2)
 
         let r = cell * 0.47
-        drawSingleStone(context: &context, center: CGPoint(x: cx, y: cy), radius: r, color: color, alpha: 0.65)
+        if drawGhostStone {
+            drawSingleStone(context: &context, center: CGPoint(x: cx, y: cy), radius: r, color: color, alpha: 0.65)
+        }
         let ringRect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
-        context.stroke(Path(ellipseIn: ringRect), with: .color(Color.cyan), lineWidth: 2.0)
+        context.stroke(Path(ellipseIn: ringRect), with: .color(Color.cyan), lineWidth: drawGhostStone ? 2.0 : 2.6)
     }
 }

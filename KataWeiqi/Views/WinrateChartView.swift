@@ -10,10 +10,12 @@ struct WinrateChartView: View {
                 Text("胜率走势（黑方视角）")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(.white.opacity(0.65))
+                    .lineLimit(1)
                 Spacer()
                 Text("第 \(vm.currentTurn) / \(vm.totalMoves) 手")
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundColor(.white.opacity(0.75))
+                    .lineLimit(1)
 
                 if vm.isBatchReviewing {
                     Button("停止复盘") {
@@ -29,11 +31,7 @@ struct WinrateChartView: View {
                     .foregroundColor(.cyan)
                 }
             }
-
-            if vm.isBatchReviewing {
-                ProgressView(value: vm.batchReviewProgress)
-                    .tint(.cyan)
-            }
+            .frame(height: 18)
 
             GeometryReader { geo in
                 let maxTurn = max(1, max(vm.totalMoves, vm.winrateCurve.last?.turnNumber ?? 1))
@@ -114,6 +112,13 @@ struct WinrateChartView: View {
                 )
             }
             .frame(height: 58)
+            .overlay(alignment: .top) {
+                if vm.isBatchReviewing {
+                    ProgressView(value: vm.batchReviewProgress)
+                        .tint(.cyan)
+                        .scaleEffect(x: 1, y: 0.6, anchor: .top)
+                }
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)

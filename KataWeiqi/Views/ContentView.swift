@@ -124,5 +124,6 @@ struct ContentView: View {
             .pickerStyle(.segmented)
             .frame(width: 112)
         }
+        .frame(height: 44)
     }
 }

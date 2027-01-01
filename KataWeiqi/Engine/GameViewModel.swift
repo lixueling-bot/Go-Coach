@@ -30,8 +30,8 @@ public final class GameViewModel: ObservableObject {
     @Published public private(set) var currentAnalysis: PositionAnalysis?
     @Published public private(set) var analysisHistory: [Int: PositionAnalysis] = [:]
     @Published public private(set) var winrateCurve: [WinratePoint] = []
-    @Published public var previewCandidateIndex: Int? = nil
-    @Published public var pendingConfirmPoint: BoardPoint? = nil
+    @Published public var previewCandidateMove: String? = nil
+    @Published public var pendingConfirmAction: GoAction? = nil
     @Published public var toastMessage: String? = nil
     @Published public var isBatchReviewing: Bool = false
     @Published public var batchReviewProgress: Double = 0.0
@@ -98,6 +98,45 @@ public final class GameViewModel: ObservableObject {
         appMode == .reviewAnalysis || board.nextPlayer == humanColor
     }
 
+    public var pendingConfirmPoint: BoardPoint? {
+        if case .play(let pt) = pendingConfirmAction { return pt }
+        return nil
+    }
+
+    public var previewCandidateIndex: Int? {
+        guard let target = previewCandidateMove?.uppercased(),
+              let moves = currentAnalysis?.topMoves else {
+            return nil
+        }
+        return moves.firstIndex { $0.move.uppercased() == target }
+    }
+
+    public var pendingConfirmLabel: String? {
+        guard let action = pendingConfirmAction else { return nil }
+        switch action {
+        case .pass:
+            return "停一手"
+        case .play(let pt):
+            let coord = pt.toGTP(boardSize: board.size)
+            if let moves = currentAnalysis?.topMoves.prefix(3),
+               let idx = moves.firstIndex(where: { $0.move.uppercased() == coord.uppercased() }) {
+                return "#\(idx + 1) \(coord)"
+            }
+            return coord
+        }
+    }
+
+    public func isCandidateSelected(_ info: KataGoMoveInfo) -> Bool {
+        let key = info.move.uppercased()
+        if previewCandidateMove == key { return true }
+        if let action = pendingConfirmAction,
+           let candidateAction = GoAction.fromGTP(key, boardSize: board.size),
+           action == candidateAction {
+            return true
+        }
+        return false
+    }
+
     /// 获取当前选中预览变化图（PV）的着法坐标序列
     public var previewedPVPoints: [(BoardPoint, StoneColor, Int)] {
         guard let idx = previewCandidateIndex,
@@ -141,8 +180,8 @@ public final class GameViewModel: ObservableObject {
         self.currentAnalysis = nil
         self.analysisHistory = [:]
         self.winrateCurve = []
-        self.previewCandidateIndex = nil
-        self.pendingConfirmPoint = nil
+        self.previewCandidateMove = nil
+        self.pendingConfirmAction = nil
         self.isAIThinking = false
         self.boardVersion += 1
 
@@ -157,8 +196,8 @@ public final class GameViewModel: ObservableObject {
         guard appMode != newMode else { return }
         stopBatchReview()
         appMode = newMode
-        previewCandidateIndex = nil
-        pendingConfirmPoint = nil
+        previewCandidateMove = nil
+        pendingConfirmAction = nil
 
         if newMode == .reviewAnalysis {
             liveAnalysisEnabled = true
@@ -184,42 +223,51 @@ public final class GameViewModel: ObservableObject {
         // 点击空白处：若开启防误触确认，第一次点击预览落点，第二次点击同一处确认落子
         if confirmBeforePlace {
             if pendingConfirmPoint == point {
-                pendingConfirmPoint = nil
+                pendingConfirmAction = nil
+                previewCandidateMove = nil
                 commitHumanMove(.play(point))
             } else {
                 guard board.isLegalMove(at: point) else {
                     showToast("此处不可落子")
                     return
                 }
-                pendingConfirmPoint = point
+                pendingConfirmAction = .play(point)
+                if let previewKey = previewCandidateMove,
+                   BoardPoint.fromGTP(previewKey, boardSize: board.size) != point {
+                    previewCandidateMove = nil
+                }
             }
         } else {
             commitHumanMove(.play(point))
         }
     }
 
-    /// 点击确认按钮落下预览棋子
+    /// 点击确认按钮落下预览棋子（支持棋盘点选与高概率推荐步直接确认）
     public func confirmPendingMove() {
-        guard let pt = pendingConfirmPoint else { return }
-        pendingConfirmPoint = nil
-        commitHumanMove(.play(pt))
+        guard let action = pendingConfirmAction else { return }
+        pendingConfirmAction = nil
+        previewCandidateMove = nil
+        commitHumanMove(action)
     }
 
     public func cancelPendingMove() {
-        pendingConfirmPoint = nil
+        pendingConfirmAction = nil
+        previewCandidateMove = nil
     }
 
     /// 停一手（Pass）
     public func playPass() {
         guard !isAIThinking, isHumanTurn else { return }
-        pendingConfirmPoint = nil
+        pendingConfirmAction = nil
+        previewCandidateMove = nil
         commitHumanMove(.pass)
     }
 
     private func commitHumanMove(_ action: GoAction) {
         do {
             let record = try board.play(action)
-            previewCandidateIndex = nil
+            previewCandidateMove = nil
+            pendingConfirmAction = nil
             boardVersion += 1
 
             if case .play = action {
@@ -255,7 +303,8 @@ public final class GameViewModel: ObservableObject {
     public func requestAIMove() {
         guard !isBatchReviewing else { return }
         isAIThinking = true
-        previewCandidateIndex = nil
+        previewCandidateMove = nil
+        pendingConfirmAction = nil
         let targetTurn = board.currentTurn
 
         engineService.analyzePosition(
@@ -331,12 +380,34 @@ public final class GameViewModel: ObservableObject {
         }
     }
 
-    /// 点击候选选点卡片，预览其主变变化图
+    /// 点击高概率候选选点卡片：预览其主变变化图，并直接联动底部「确认落子」按钮（无需再回棋盘点选）
     public func toggleCandidatePreview(index: Int) {
-        if previewCandidateIndex == index {
-            previewCandidateIndex = nil
-        } else {
-            previewCandidateIndex = index
+        guard let analysis = currentAnalysis,
+              index >= 0 && index < analysis.topMoves.count else {
+            return
+        }
+        let info = analysis.topMoves[index]
+        let moveKey = info.move.uppercased()
+
+        if previewCandidateMove == moveKey {
+            previewCandidateMove = nil
+            pendingConfirmAction = nil
+            return
+        }
+
+        previewCandidateMove = moveKey
+
+        guard !isBatchReviewing && !isAIThinking && isHumanTurn,
+              let action = GoAction.fromGTP(moveKey, boardSize: board.size) else {
+            return
+        }
+        switch action {
+        case .pass:
+            pendingConfirmAction = .pass
+        case .play(let pt):
+            if board.isLegalMove(at: pt) {
+                pendingConfirmAction = .play(pt)
+            }
         }
     }
 
@@ -348,7 +419,8 @@ public final class GameViewModel: ObservableObject {
               let action = GoAction.fromGTP(analysis.topMoves[index].move, boardSize: board.size) else {
             return
         }
-        pendingConfirmPoint = nil
+        pendingConfirmAction = nil
+        previewCandidateMove = nil
         commitHumanMove(action)
     }
 
@@ -358,8 +430,8 @@ public final class GameViewModel: ObservableObject {
         stopBatchReview()
         engineService.cancelCurrentAnalysis()
         isAIThinking = false
-        pendingConfirmPoint = nil
-        previewCandidateIndex = nil
+        pendingConfirmAction = nil
+        previewCandidateMove = nil
 
         if appMode == .playVsAI && board.currentTurn >= 2 && board.nextPlayer == humanColor {
             // 人机模式下连悔两手（撤回 AI 和自己各一手）
@@ -378,8 +450,8 @@ public final class GameViewModel: ObservableObject {
         guard !isBatchReviewing else { return }
         engineService.cancelCurrentAnalysis()
         isAIThinking = false
-        pendingConfirmPoint = nil
-        previewCandidateIndex = nil
+        pendingConfirmAction = nil
+        previewCandidateMove = nil
 
         board.jumpToTurn(turn)
         currentAnalysis = analysisHistory[board.currentTurn]
@@ -476,8 +548,8 @@ public final class GameViewModel: ObservableObject {
         self.analysisHistory = [:]
         self.winrateCurve = []
         self.currentAnalysis = nil
-        self.previewCandidateIndex = nil
-        self.pendingConfirmPoint = nil
+        self.previewCandidateMove = nil
+        self.pendingConfirmAction = nil
         self.liveAnalysisEnabled = true
         self.boardVersion += 1
 

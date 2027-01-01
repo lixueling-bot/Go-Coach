@@ -37,39 +37,44 @@ struct AnalysisPanelView: View {
                     Text(String(format: "黑 %.1f%%", blackWin * 100))
                         .font(.system(size: 13, weight: .bold, design: .monospaced))
                         .foregroundColor(.white)
+                        .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
-                HStack(spacing: 6) {
-                    if searching {
-                        ProgressView()
-                            .scaleEffect(0.65)
-                            .tint(.cyan)
-                    }
+                HStack(spacing: 5) {
+                    ProgressView()
+                        .scaleEffect(0.62)
+                        .tint(.cyan)
+                        .frame(width: 12, height: 12)
+                        .opacity(searching ? 1 : 0)
                     Text(scoreText)
                         .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundColor(scoreColor)
+                        .lineLimit(1)
                     if visits > 0 {
                         Text("· \(visits)v")
                             .font(.system(size: 11, weight: .medium, design: .monospaced))
                             .foregroundColor(.white.opacity(0.55))
+                            .lineLimit(1)
                     }
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 3)
+                .frame(height: 24)
                 .background(Color.black.opacity(0.35), in: Capsule())
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 HStack(spacing: 5) {
                     Text(String(format: "白 %.1f%%", whiteWin * 100))
                         .font(.system(size: 13, weight: .bold, design: .monospaced))
                         .foregroundColor(.white.opacity(0.9))
+                        .lineLimit(1)
                     Circle().fill(Color.white)
                         .frame(width: 10, height: 10)
                 }
             }
+            .frame(height: 24)
 
             // 动态双色胜率分割条
             GeometryReader { geo in
@@ -127,72 +132,89 @@ struct AnalysisPanelView: View {
 
         return HStack(spacing: 8) {
             if moves.isEmpty {
-                Text(vm.liveAnalysisEnabled ? "正在计算前 3 推荐选点…" : "已暂停实时 AI 分析")
+                Text(vm.liveAnalysisEnabled ? "正在计算前 3 高概率推荐选点…" : "已暂停实时 AI 分析")
                     .font(.system(size: 12))
                     .foregroundColor(.white.opacity(0.5))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             } else {
-                ForEach(Array(moves.enumerated()), id: \.element.id) { idx, info in
-                    let isPreviewing = vm.previewCandidateIndex == idx
-                    let moverWin = (vm.nextPlayer == .black) ? info.winrate : (1.0 - info.winrate)
-                    let moverLead = (vm.nextPlayer == .black) ? info.scoreLead : -info.scoreLead
-                    let accent = colors[min(idx, colors.count - 1)]
+                ForEach(0..<3, id: \.self) { idx in
+                    if idx < moves.count {
+                        let info = moves[idx]
+                        let isSelected = vm.isCandidateSelected(info)
+                        let moverWin = (vm.nextPlayer == .black) ? info.winrate : (1.0 - info.winrate)
+                        let moverLead = (vm.nextPlayer == .black) ? info.scoreLead : -info.scoreLead
+                        let accent = colors[min(idx, colors.count - 1)]
 
-                    Button {
-                        vm.toggleCandidatePreview(index: idx)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 4) {
-                                Text("#\(idx + 1)")
-                                    .font(.system(size: 10, weight: .black, design: .rounded))
-                                    .foregroundColor(.black)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(accent, in: Capsule())
+                        Button {
+                            vm.toggleCandidatePreview(index: idx)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 4) {
+                                    Text("#\(idx + 1)")
+                                        .font(.system(size: 10, weight: .black, design: .rounded))
+                                        .foregroundColor(.black)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(accent, in: Capsule())
 
-                                Text(info.move.uppercased())
-                                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                                    .foregroundColor(.white)
+                                    Text(info.move.uppercased())
+                                        .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                        .foregroundColor(.white)
+                                        .lineLimit(1)
 
-                                Spacer(minLength: 0)
+                                    Spacer(minLength: 0)
 
-                                if isPreviewing {
-                                    Text("变化图")
-                                        .font(.system(size: 9, weight: .semibold))
-                                        .foregroundColor(accent)
+                                    if isSelected {
+                                        Text(vm.pendingConfirmAction != nil ? "已选" : "变化")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundColor(accent)
+                                            .lineLimit(1)
+                                    }
+                                }
+
+                                HStack {
+                                    Text(String(format: "%.1f%%", moverWin * 100))
+                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundColor(.white.opacity(0.9))
+                                        .lineLimit(1)
+                                    Spacer(minLength: 2)
+                                    Text(String(format: "%+.1f目", moverLead))
+                                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                        .foregroundColor(.white.opacity(0.62))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
                                 }
                             }
-
-                            HStack {
-                                Text(String(format: "%.1f%%", moverWin * 100))
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundColor(.white.opacity(0.9))
-                                Spacer(minLength: 2)
-                                Text(String(format: "%+.1f目", moverLead))
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .foregroundColor(.white.opacity(0.62))
-                            }
+                            .padding(.horizontal, 8)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(
+                                isSelected ? accent.opacity(0.22) : Color.white.opacity(0.06),
+                                in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .stroke(isSelected ? accent : Color.white.opacity(0.1), lineWidth: isSelected ? 1.5 : 0.8)
+                            )
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 7)
-                        .frame(maxWidth: .infinity)
-                        .background(
-                            isPreviewing ? accent.opacity(0.22) : Color.white.opacity(0.06),
-                            in: RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .stroke(isPreviewing ? accent : Color.white.opacity(0.1), lineWidth: isPreviewing ? 1.5 : 0.8)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("预览主变变化图") { vm.toggleCandidatePreview(index: idx) }
-                        Button("直接走这一手 (\(info.move))") { vm.playRecommendedMove(index: idx) }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("选中并预览变化图") { vm.toggleCandidatePreview(index: idx) }
+                            Button("直接落子 (\(info.move.uppercased()))") { vm.playRecommendedMove(index: idx) }
+                        }
+                    } else {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(Color.white.opacity(0.02))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .stroke(Color.white.opacity(0.05), lineWidth: 0.8)
+                            )
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
             }
         }
+        .frame(height: 48)
     }
 }
