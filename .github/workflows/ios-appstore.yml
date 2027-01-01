@@ -56,9 +56,37 @@ jobs:
           fi
           echo "✅ Apple App Store Connect 凭据已就绪（采用 Apple Cloud Signing，无需 .p12 证书）"
 
-      - name: Install build dependencies
+      - name: Install build dependencies (prebuilt binaries, skip slow Homebrew)
         run: |
-          brew install cmake ninja xcodegen
+          mkdir -p "$RUNNER_TEMP/tools/bin"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+
+          if ! command -v cmake >/dev/null 2>&1; then
+            echo ">>> Installing prebuilt CMake..."
+            curl -fL "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-macos-universal.tar.gz" -o "$RUNNER_TEMP/cmake.tar.gz"
+            tar -xzf "$RUNNER_TEMP/cmake.tar.gz" -C "$RUNNER_TEMP/tools"
+            echo "$RUNNER_TEMP/tools/cmake-3.31.6-macos-universal/CMake.app/Contents/bin" >> "$GITHUB_PATH"
+          fi
+
+          if ! command -v ninja >/dev/null 2>&1; then
+            echo ">>> Installing prebuilt Ninja..."
+            curl -fL "https://github.com/ninja-build/ninja/releases/latest/download/ninja-mac.zip" -o "$RUNNER_TEMP/ninja.zip"
+            unzip -qo "$RUNNER_TEMP/ninja.zip" -d "$RUNNER_TEMP/tools/bin"
+            chmod +x "$RUNNER_TEMP/tools/bin/ninja"
+          fi
+
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            echo ">>> Installing prebuilt XcodeGen..."
+            curl -fL "https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip" -o "$RUNNER_TEMP/xcodegen.zip"
+            unzip -qo "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/tools"
+            chmod +x "$RUNNER_TEMP/tools/xcodegen/bin/xcodegen"
+            echo "$RUNNER_TEMP/tools/xcodegen/bin" >> "$GITHUB_PATH"
+          fi
+
+          export PATH="$RUNNER_TEMP/tools/bin:$RUNNER_TEMP/tools/xcodegen/bin:$PATH"
+          cmake --version
+          ninja --version
+          xcodegen --version
 
       - name: Build KataGo iOS Metal+ANE static library & download weights
         run: |
