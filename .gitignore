@@ -1,0 +1,26 @@
+# Xcode & macOS
+.DS_Store
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# 第三方源码、编译产物与大型神经网络权重（由脚本自动拉取与编译）
+ThirdParty/
+KataWeiqi/Resources/Models/*.bin.gz
+KataWeiqi/Resources/Models/*.tmp
+
+# Apple 证书与密钥（严禁提交到公开仓库！）
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+AppStore/ExportOptions.generated.plist
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,68 @@
+name: Build & Upload to Apple App Store Connect
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_preset:
+        description: "KataGo 开源权重档位 (b18 推荐 ~98MB / b28 ~250MB / tf3 ~260MB)"
+        required: true
+        default: "b18"
+        type: choice
+        options:
+          - b18
+          - b28
+          - tf3
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release_ios:
+    name: Archive & Upload KataWeiqi (iOS arm64 Metal)
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          brew install cmake ninja xcodegen
+
+      - name: Build KataGo iOS Metal+ANE static library & download weights
+        run: |
+          chmod +x scripts/*.sh scripts/*.py
+          ./scripts/setup_katago_ios.sh "${{ inputs.model_preset || 'b18' }}"
+
+      - name: Decode App Store Connect API Key & Signing Certificate
+        env:
+          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
+          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          echo "$ASC_KEY_BASE64" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+
+          # 将 Apple Distribution 证书导入临时 Keychain 供 xcodebuild 签名
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KEYCHAIN_PASS="temp-ci-keychain-pass"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          echo "$DIST_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$DIST_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+
+      - name: Archive, Export IPA & Upload directly to Apple App Store Connect
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_BUNDLE_ID: ${{ secrets.APP_BUNDLE_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: ${{ runner.home }}/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
+          APP_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          ./scripts/release_appstore.sh
