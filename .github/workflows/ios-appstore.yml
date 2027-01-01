@@ -62,8 +62,9 @@ jobs:
           DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
           DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
         run: |
-          mkdir -p "$HOME/.appstoreconnect/private_keys"
-          echo "$ASC_KEY_BASE64" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          # 写入 RUNNER_TEMP；release_appstore.sh 会再复制到 altool 查找的目录
+          echo "$ASC_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
 
           # 若额外提供了 .p12 证书，则导入临时 Keychain；否则默认走 Apple Cloud-Managed Distribution Signing
           if [[ -n "$DIST_CERT_P12_BASE64" ]]; then
@@ -87,7 +88,7 @@ jobs:
           APP_BUNDLE_ID: ${{ secrets.APP_BUNDLE_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_PATH: ${{ runner.home }}/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
           APP_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           ./scripts/release_appstore.sh
