@@ -23,12 +23,10 @@ targets:
       - path: KataWeiqi
         excludes:
           - "**/.gitkeep"
-          - "Assets.xcassets"
           - "Resources/Models/**"
           - "Resources/katago_ios.cfg"
           - "Resources/PrivacyInfo.xcprivacy"
     resources:
-      - path: KataWeiqi/Assets.xcassets
       - path: KataWeiqi/Resources/katago_ios.cfg
       - path: KataWeiqi/Resources/PrivacyInfo.xcprivacy
       - path: KataWeiqi/Resources/Models
@@ -39,6 +37,7 @@ targets:
         INFOPLIST_FILE: KataWeiqi/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.local.weiqi.KataWeiqi
         PRODUCT_NAME: KataWeiqi
+        TARGETED_DEVICE_FAMILY: "1"
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
