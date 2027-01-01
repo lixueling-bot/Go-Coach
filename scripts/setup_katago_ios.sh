@@ -60,6 +60,7 @@ python3 "${SCRIPT_DIR}/patch_katago_ios.py" "${KATAGO_DIR}/cpp/CMakeLists.txt"
 # 3. 交叉编译 KataGo (iOS arm64 + Metal MPSGraph + CoreML ANE)
 echo ">>> [3/5] 正在交叉编译 KataGo iOS arm64 (USE_BACKEND=METAL)..."
 IOS_SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+IOS_SWIFTC="$(xcrun --sdk iphoneos -f swiftc)"
 rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}"
 
@@ -69,6 +70,10 @@ cmake -S "${KATAGO_DIR}/cpp" -B "${BUILD_DIR}" -G Ninja \
   -DCMAKE_OSX_SYSROOT="${IOS_SDK_PATH}" \
   -DCMAKE_OSX_ARCHITECTURES=arm64 \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
+  -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+  -DCMAKE_Swift_COMPILER="${IOS_SWIFTC}" \
+  -DCMAKE_Swift_COMPILER_TARGET=arm64-apple-ios17.0 \
+  -DCMAKE_Swift_FLAGS="-target arm64-apple-ios17.0 -sdk ${IOS_SDK_PATH}" \
   -DUSE_BACKEND=METAL \
   -DNO_LIBZIP=1 \
   -DNO_GIT_REVISION=1 \
