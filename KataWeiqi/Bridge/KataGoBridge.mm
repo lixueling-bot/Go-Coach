@@ -17,6 +17,14 @@
 namespace MainCmds {
 int analysis(const std::vector<std::string>& args);
 }
+
+// KataGo 将这 4 个版本信息函数定义在 main.cpp 中；iOS 静态库排除了 main.cpp 避免入口冲突，在此提供实现
+namespace Version {
+std::string getKataGoVersion() { return "1.19.0-ios-metal"; }
+std::string getKataGoVersionForHelp() { return "KataGo v1.19.0 (iOS Metal GPU)"; }
+std::string getKataGoVersionFullInfo() { return "KataGo v1.19.0 (Go Coach iOS Metal MPSGraph)"; }
+std::string getGitRevision() { return "<omitted>"; }
+}
 #endif
 
 namespace {

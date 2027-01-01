@@ -88,18 +88,28 @@ jobs:
           ninja --version
           xcodegen --version
 
-      - name: Cache compiled KataGo iOS Metal library & weights
-        uses: actions/cache@v4
+      - name: Restore cached KataGo iOS Metal library & weights
+        id: katago-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ThirdParty/KataGoLib/libkatago_ios_combined.a
             KataWeiqi/Resources/Models/katago_model.bin.gz
           key: katago-ios-metal-${{ inputs.model_preset || 'b18' }}-${{ hashFiles('scripts/patch_katago_ios.py', 'scripts/download_model.sh') }}
 
-      - name: Build KataGo iOS Metal+ANE static library & download weights
+      - name: Build KataGo iOS Metal static library & download weights
         run: |
           chmod +x scripts/*.sh scripts/*.py
           ./scripts/setup_katago_ios.sh "${{ inputs.model_preset || 'b18' }}"
+
+      - name: Save compiled KataGo iOS Metal library & weights cache
+        if: steps.katago-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ThirdParty/KataGoLib/libkatago_ios_combined.a
+            KataWeiqi/Resources/Models/katago_model.bin.gz
+          key: katago-ios-metal-${{ inputs.model_preset || 'b18' }}-${{ hashFiles('scripts/patch_katago_ios.py', 'scripts/download_model.sh') }}
 
       - name: Prepare App Store Connect API Key (and optional P12 cert)
         env:
