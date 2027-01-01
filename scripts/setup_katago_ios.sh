@@ -141,12 +141,6 @@ targets:
         excludes:
           - "**/.gitkeep"
           - "Resources/Models/**"
-          - "Resources/katago_ios.cfg"
-          - "Resources/PrivacyInfo.xcprivacy"
-      - path: KataWeiqi/Resources/katago_ios.cfg
-        buildPhase: resources
-      - path: KataWeiqi/Resources/PrivacyInfo.xcprivacy
-        buildPhase: resources
       - path: KataWeiqi/Resources/Models
         type: folder
         buildPhase: resources
