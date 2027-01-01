@@ -95,6 +95,61 @@ def patch_cmakelists(cmake_path: Path) -> None:
     cmake_path.write_text(patched, encoding="utf-8")
     print(f"[patch_katago_ios] 成功修补：{cmake_path}")
 
+    # 5. iOS 下使用纯 Metal MPSGraph GPU 路径，将 external/katagocoreml 替换为轻量级无依赖接口桩
+    #    （避免为 iOS arm64 交叉编译 Protobuf + Abseil）
+    coreml_cmake = cmake_path.parent / "external" / "katagocoreml" / "CMakeLists.txt"
+    if coreml_cmake.is_file():
+        patch_katagocoreml_for_ios(coreml_cmake)
+
+
+def patch_katagocoreml_for_ios(coreml_cmake: Path) -> None:
+    src = coreml_cmake.read_text(encoding="utf-8")
+    if "KATAGOCOREML_IOS_STUB_PATCHED" in src:
+        print(f"[patch_katago_ios] katagocoreml 已打过补丁，跳过：{coreml_cmake}")
+        return
+
+    ios_stub_block = """# KATAGOCOREML_IOS_STUB_PATCHED
+if(IOS)
+  set(_IOS_STUB_DIR "${CMAKE_CURRENT_BINARY_DIR}/ios_stub_include")
+  file(MAKE_DIRECTORY "${_IOS_STUB_DIR}/katagocoreml")
+  file(WRITE "${_IOS_STUB_DIR}/katagocoreml/KataGoConverter.hpp" "
+#pragma once
+#include <stdexcept>
+#include <string>
+
+namespace katagocoreml {
+struct ConversionOptions {
+  int board_x_size = 19;
+  int board_y_size = 19;
+  std::string compute_precision = \\"FLOAT16\\";
+  bool optimize_identity_mask = false;
+  int min_batch_size = 1;
+  int max_batch_size = 1;
+  std::string author;
+  std::string license;
+};
+
+class KataGoConverter {
+public:
+  static void convert(const std::string&, const std::string&, const ConversionOptions&) {
+    throw std::runtime_error(\\"CoreML ANE converter is disabled in iOS pure-Metal MPSGraph build; use GPU device 0.\\");
+  }
+  static bool wouldBuildFullyFp32(int, bool) {
+    return false;
+  }
+};
+} // namespace katagocoreml
+")
+  add_library(katagocoreml INTERFACE)
+  target_include_directories(katagocoreml INTERFACE "${_IOS_STUB_DIR}")
+  set(KATAGOCOREML_DEP_LDFLAGS "" PARENT_SCOPE)
+  return()
+endif()
+
+"""
+    coreml_cmake.write_text(ios_stub_block + src, encoding="utf-8")
+    print(f"[patch_katago_ios] 成功为 iOS 纯 Metal GPU 路径生成 katagocoreml 轻量接口桩：{coreml_cmake}")
+
 
 def main() -> int:
     if len(sys.argv) != 2:
