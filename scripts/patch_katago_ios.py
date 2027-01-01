@@ -101,6 +101,31 @@ def patch_cmakelists(cmake_path: Path) -> None:
     if coreml_cmake.is_file():
         patch_katagocoreml_for_ios(coreml_cmake)
 
+    # 6. 修补 AddSwift.cmake，使 _swift_generate_cxx_header 在生成 KataGoSwift-swift.h 时透传 -target
+    addswift_cmake = cmake_path.parent / "external" / "macos" / "cmake" / "modules" / "AddSwift.cmake"
+    if addswift_cmake.is_file():
+        patch_addswift_for_ios(addswift_cmake)
+
+
+def patch_addswift_for_ios(addswift_cmake: Path) -> None:
+    src = addswift_cmake.read_text(encoding="utf-8")
+    if "KATAGO_IOS_ADDSWIFT_PATCHED" in src:
+        print(f"[patch_katago_ios] AddSwift.cmake 已打过补丁，跳过：{addswift_cmake}")
+        return
+
+    anchor = 'set(SDK_FLAGS "-sdk" "${CMAKE_OSX_SYSROOT}")'
+    replacement = (
+        'set(SDK_FLAGS "-sdk" "${CMAKE_OSX_SYSROOT}")\n'
+        '    # KATAGO_IOS_ADDSWIFT_PATCHED\n'
+        '    if(CMAKE_Swift_COMPILER_TARGET)\n'
+        '      list(APPEND SDK_FLAGS "-target" "${CMAKE_Swift_COMPILER_TARGET}")\n'
+        '    endif()'
+    )
+    if anchor not in src:
+        raise RuntimeError(f"未在 AddSwift.cmake 中找到 {anchor}")
+    addswift_cmake.write_text(src.replace(anchor, replacement, 1), encoding="utf-8")
+    print(f"[patch_katago_ios] 成功修补 AddSwift.cmake 以透传 iOS Swift target：{addswift_cmake}")
+
 
 def patch_katagocoreml_for_ios(coreml_cmake: Path) -> None:
     src = coreml_cmake.read_text(encoding="utf-8")
