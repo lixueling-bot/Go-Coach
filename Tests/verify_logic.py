@@ -181,13 +181,15 @@ def check_appstore_assets() -> None:
         info = plistlib.load(f)
     assert info.get("ITSAppUsesNonExemptEncryption") is False
 
-    # 4. App Store 1024x1024 无透明通道图标
+    # 4. App Store 1024x1024 无透明通道图标（直接解析 PNG IHDR 头，零第三方依赖）
     icon_path = ROOT / "KataWeiqi" / "Assets.xcassets" / "AppIcon.appiconset" / "AppIcon-1024.png"
     assert icon_path.is_file(), "缺少 1024x1024 AppIcon"
-    from PIL import Image
-    with Image.open(icon_path) as im:
-        assert im.size == (1024, 1024), f"AppIcon 尺寸错误: {im.size}"
-        assert im.mode == "RGB", f"AppIcon 不能包含 Alpha 透明通道，实际 mode={im.mode}"
+    raw = icon_path.read_bytes()
+    assert raw[:8] == b"\x89PNG\r\n\x1a\n" and raw[12:16] == b"IHDR", "AppIcon 不是合法 PNG 文件"
+    import struct
+    width, height, _bit_depth, color_type = struct.unpack(">IIBB", raw[16:26])
+    assert (width, height) == (1024, 1024), f"AppIcon 尺寸错误: {(width, height)}"
+    assert color_type == 2, f"AppIcon 不能包含 Alpha 透明通道（color_type 须为 2/RGB，实际={color_type}）"
 
     # 5. Metal 后台生命周期保护
     vm_src = (ROOT / "KataWeiqi" / "Engine" / "GameViewModel.swift").read_text(encoding="utf-8")
